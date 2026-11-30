@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chess Assistant · Stockfish 19</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Top bar: mode tabs + menu -->
+    <header class="topbar">
+      <nav class="tabs" id="modeTabs" role="tablist">
+        <button type="button" class="tab" data-mode="auto" role="tab" title="Brett von der Webseite übernehmen">Seite</button>
+        <button type="button" class="tab" data-mode="play" role="tab" title="Gegen Stockfish spielen">Spielen</button>
+        <button type="button" class="tab" data-mode="manual" role="tab" title="Freies Brett mit Analyse">Analyse</button>
+        <button type="button" class="tab" data-mode="editor" role="tab" title="Stellung aufbauen">Aufbauen</button>
+      </nav>
+
+      <div class="menu-anchor">
+        <button type="button" class="menu-btn" id="btnMenu" title="Einstellungen" aria-label="Menü öffnen" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
+
+        <div class="popover-menu hidden" id="popoverMenu" role="menu">
+          <div class="menu-title">Analyse</div>
+          <div class="menu-group">
+            <div class="menu-field">
+              <span>Hinweise für</span>
+              <div class="cselect" id="sideSelect" data-value="both">
+                <button type="button" class="cselect-trigger" aria-haspopup="listbox" aria-expanded="false">
+                  <span class="cselect-label">Beide</span>
+                  <svg class="cselect-chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div class="cselect-list align-right hidden" role="listbox">
+                  <button type="button" class="cselect-opt selected" data-val="both" role="option"><span>Beide</span><span class="cselect-check">✓</span></button>
+                  <button type="button" class="cselect-opt" data-val="w" role="option"><span>Weiß</span><span class="cselect-check">✓</span></button>
+                  <button type="button" class="cselect-opt" data-val="b" role="option"><span>Schwarz</span><span class="cselect-check">✓</span></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="menu-field">
+              <span>Rechentiefe</span>
+              <div class="cselect" id="depthSelect" data-value="15">
+                <button type="button" class="cselect-trigger" aria-haspopup="listbox" aria-expanded="false">
+                  <span class="cselect-label">Tiefe 15</span>
+                  <svg class="cselect-chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div class="cselect-list align-right hidden" role="listbox">
+                  <button type="button" class="cselect-opt" data-val="12" role="option"><span>Schnell · T12</span><span class="cselect-check">✓</span></button>
+                  <button type="button" class="cselect-opt selected" data-val="15" role="option"><span>Ausgewogen · T15</span><span class="cselect-check">✓</span></button>
+                  <button type="button" class="cselect-opt" data-val="18" role="option"><span>Stark · T18</span><span class="cselect-check">✓</span></button>
+                  <button type="button" class="cselect-opt" data-val="20" role="option"><span>Sehr stark · T20</span><span class="cselect-check">✓</span></button>
+                </div>
+              </div>
+            </div>
+
+            <label class="menu-check"><input type="checkbox" id="chkShowLines" /><span>Top-3 Varianten zeigen</span></label>
+            <label class="menu-check"><input type="checkbox" id="chkAutoAnalyze" checked /><span>Automatisch analysieren</span></label>
+            <label class="menu-check" title="Nur auf Analyse-Seiten und nach Spielende"><input type="checkbox" id="chkOverlay" checked /><span>Pfeil auf Analyse-Seiten</span></label>
+          </div>
+
+          <div class="menu-divider"></div>
+          <div class="menu-title">Allgemein</div>
+          <div class="menu-group">
+            <div class="menu-field">
+              <span>Design</span>
+              <div class="cselect" id="themeSelect" data-value="light">
+                <button type="button" class="cselect-trigger" aria-haspopup="listbox" aria-expanded="false">
+                  <span class="cselect-label">Hell</span>
+                  <svg class="cselect-chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div class="cselect-list align-right hidden" role="listbox">
+                  <button type="button" class="cselect-opt selected" data-val="light" role="option"><span>Hell</span><span class="cselect-check">✓</span></button>
+                  <button type="button" class="cselect-opt" data-val="dark" role="option"><span>Dunkel</span><span class="cselect-check">✓</span></button>
+                </div>
+              </div>
+            </div>
+            <label class="menu-check"><input type="checkbox" id="chkSound" checked /><span>Zug-Geräusche</span></label>
+            <label class="menu-check"><input type="checkbox" id="chkCoords" checked /><span>Koordinaten zeigen</span></label>
+          </div>
+
+          <div class="menu-divider"></div>
+          <div class="menu-title">Partien</div>
+          <div class="menu-group">
+            <div class="btn-inline-pair">
+              <button type="button" class="mini-btn" id="btnViewCurrentTranscript">Aktuelle ansehen</button>
+              <button type="button" class="mini-btn accent-subtle" id="btnSaveGame">+ Speichern</button>
+            </div>
+            <div class="saved-games-list" id="savedGamesList"></div>
+          </div>
+
+          <div class="menu-divider"></div>
+          <div class="menu-group">
+            <div class="menu-actions-row">
+              <button type="button" class="menu-action" id="btnRescan">Seite scannen</button>
+              <button type="button" class="menu-action" id="btnGuidedLearnMenu">Brett anlernen</button>
+            </div>
+            <div class="menu-actions-row">
+              <button type="button" class="menu-action" id="btnReset">Neues Brett</button>
+              <button type="button" class="menu-action" id="btnToggleCorrectMenu">Zug korrigieren</button>
+            </div>
+            <div class="fen-row">
+              <input type="text" id="fenInput" class="fen-input" placeholder="FEN einfügen…" spellcheck="false" />
+              <button type="button" class="mini-btn" id="btnLoadFen">Laden</button>
+              <button type="button" class="mini-btn" id="btnCopyFen">Kopieren</button>
+            </div>
+            <div class="learned-row hidden" id="learnedRow">
+              <span id="learnedCountText">Gelernte Seiten: 0</span>
+              <button type="button" class="link-btn" id="btnClearProfiles">Leeren</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Analysis card (Seite / Analyse) -->
+    <section class="card move-card" id="analysisCard">
+      <div class="card-head">
+        <span class="dot" id="engineDot" title="Stockfish 19"></span>
+        <span class="meta-tag" id="statusSub">Starte…</span>
+        <div class="head-actions" id="autoHeadActions">
+          <button type="button" class="link-btn hidden" id="btnCorrectMove" title="Falschen oder verpassten Zug korrigieren">Korrigieren</button>
+          <button type="button" class="link-btn hidden" id="btnGuidedLearn" title="Brett auf dieser Seite interaktiv anlernen">Anlernen</button>
+        </div>
+      </div>
+
+      <!-- Inline Move Correction Strip (hidden unless user clicks "Korrigieren") -->
+      <div class="correct-strip hidden" id="correctStrip">
+        <div class="correct-top">
+          <span class="correct-label" id="correctLabel">Zug korrigieren (auf Brett ziehen oder wählen):</span>
+          <button type="button" class="link-btn" id="btnCloseCorrect">Fertig</button>
+        </div>
+        <div class="seg small-seg" id="correctModeSeg">
+          <button type="button" class="active" data-val="append">Verpasster Zug</button>
+          <button type="button" data-val="replace">Letzten ersetzen</button>
+        </div>
+        <div class="correct-candidates hidden" id="correctCandidates"></div>
+        <div class="fen-row">
+          <input type="text" id="correctMoveInput" class="fen-input" placeholder="Zug (z. B. e5, Nf6, e7e5)…" spellcheck="false" />
+          <button type="button" class="mini-btn accent-subtle" id="btnApplyCorrect">OK</button>
+        </div>
+      </div>
+
+      <div class="learn-strip hidden" id="learnStrip">
+        <span class="learn-text" id="learnText">Neues Brett erkannt</span>
+        <div class="learn-actions">
+          <button type="button" class="mini-btn hidden" id="btnRecalibrate">Start</button>
+          <button type="button" class="mini-btn accent-subtle" id="btnSaveProfile">Merken</button>
+        </div>
+      </div>
+
+      <div class="move-top" id="moveTop">
+        <div class="move-primary">
+          <span class="best-label">Bester Zug</span>
+          <div class="best-row">
+            <span class="best-san" id="bestMoveSan">—</span>
+            <span class="best-uci" id="bestMoveUci">berechne…</span>
+          </div>
+        </div>
+        <div class="move-right">
+          <span class="eval-pill" id="evalScore">0.0</span>
+          <button type="button" class="btn-play-best" id="btnPlayBest" title="Empfohlenen Zug auf dem Brett ausführen" disabled>Ziehen</button>
+        </div>
+      </div>
+
+      <!-- Fair-play notice for live games on websites -->
+      <div class="live-lock hidden" id="liveLock">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+        <div>
+          <div class="live-title">Live-Partie läuft</div>
+          <div class="live-text">Während einer echten Partie gibt es keine Hilfe. Die Züge werden mitgeschrieben – nach dem Spiel kannst du alles auswerten.</div>
+        </div>
+      </div>
+
+      <div class="pv-list hidden" id="pvList"></div>
+    </section>
+
+    <!-- Play card (Spielen gegen Stockfish) -->
+    <section class="card play-card hidden" id="playCard">
+      <div class="opponent">
+        <div class="opp-avatar" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="7" width="14" height="11" rx="3"/><path d="M12 3v4"/><circle cx="9.5" cy="12.5" r="1" fill="currentColor"/><circle cx="14.5" cy="12.5" r="1" fill="currentColor"/></svg>
+        </div>
+        <div class="opp-info">
+          <div class="opp-name">Stockfish <span id="oppLevelText">Stufe 5</span></div>
+          <div class="opp-sub" id="oppStatus">Du bist am Zug</div>
+        </div>
+        <span class="think-dots hidden" id="thinkDots"><i></i><i></i><i></i></span>
+      </div>
+
+      <div class="play-result hidden" id="playResult">
+        <span id="playResultText">Partie vorbei</span>
+        <button type="button" class="mini-btn accent-subtle" id="btnPlayReview">Auswerten</button>
+      </div>
+
+      <div class="play-settings">
+        <div class="ps-row">
+          <span class="ps-label">Stärke</span>
+          <input type="range" id="levelRange" min="1" max="10" step="1" value="5" />
+          <span class="ps-value" id="levelValue">ca. 1450</span>
+        </div>
+        <div class="ps-row">
+          <span class="ps-label">Bedenkzeit</span>
+          <div class="seg" id="delaySeg">
+            <button type="button" data-val="instant">Sofort</button>
+            <button type="button" data-val="short">Kurz</button>
+            <button type="button" data-val="natural">Natürlich</button>
+            <button type="button" data-val="slow">Langsam</button>
+          </div>
+        </div>
+        <div class="ps-row">
+          <span class="ps-label">Du spielst</span>
+          <div class="seg" id="colorSeg">
+            <button type="button" data-val="w">Weiß</button>
+            <button type="button" data-val="b">Schwarz</button>
+            <button type="button" data-val="random">Zufall</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="play-actions">
+        <button type="button" class="act-btn primary" id="btnNewGame">Neues Spiel</button>
+        <button type="button" class="act-btn" id="btnHint" title="Zeigt einmal den besten Zug">Tipp</button>
+        <button type="button" class="act-btn" id="btnTakeback" title="Deinen letzten Zug zurücknehmen">Zurück</button>
+        <button type="button" class="act-btn danger" id="btnResign">Aufgeben</button>
+      </div>
+      <label class="menu-check small"><input type="checkbox" id="chkPlayHints" /><span>Immer Tipps und Bewertung zeigen</span></label>
+    </section>
+
+    <!-- Editor Palette -->
+    <section class="card editor-palette hidden" id="editorPalette">
+      <div class="palette-row" id="paletteWhite"></div>
+      <div class="palette-row" id="paletteBlack"></div>
+      <div class="palette-actions">
+        <button type="button" class="chip-btn active" id="toolErase" data-tool="erase">Radierer</button>
+        <button type="button" class="chip-btn" id="btnEditorClear">Leeren</button>
+        <button type="button" class="chip-btn" id="btnEditorStart">Start</button>
+        <button type="button" class="chip-btn primary" id="btnEditorDone">Fertig</button>
+      </div>
+    </section>
+
+    <!-- Board with vertical eval bar -->
+    <section class="board-section">
+      <div class="material-bar hidden" id="matTop"></div>
+      <div class="board-row">
+        <div class="eval-vbar" id="evalVBar" title="Bewertung">
+          <div class="eval-vwhite" id="evalBarWhite" style="height: 50%"></div>
+        </div>
+        <div class="board-shell" id="boardShell">
+          <div class="board-grid" id="boardGrid"></div>
+          <svg class="board-arrows" id="boardArrows" viewBox="0 0 800 800" preserveAspectRatio="none"></svg>
+          <div class="promo-overlay hidden" id="promoOverlay">
+            <div class="promo-dialog" id="promoDialog"></div>
+          </div>
+        </div>
+      </div>
+      <div class="material-bar hidden" id="matBottom"></div>
+
+      <div class="board-footer">
+        <button type="button" class="subtle-pill" id="btnToggleTurn" title="Am Zug wechseln">
+          <span class="turn-swatch white" id="turnSwatch"></span>
+          <span id="gameStatusLabel">Weiß am Zug</span>
+        </button>
+
+        <div class="board-mini-actions">
+          <button type="button" class="ghost-btn" id="btnFirst" title="Zum Anfang (Pos1)">«</button>
+          <button type="button" class="ghost-btn" id="btnUndo" title="Zurück (←)" disabled>‹</button>
+          <button type="button" class="ghost-btn" id="btnRedo" title="Vor (→)" disabled>›</button>
+          <button type="button" class="ghost-btn" id="btnLast" title="Zum Ende (Ende)">»</button>
+          <span class="sep"></span>
+          <button type="button" class="ghost-btn" id="btnFlip" title="Brett drehen (F)">⇅</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Moves + game review -->
+    <section class="card moves-card">
+      <div class="moves-head">
+        <span class="card-title">Züge</span>
+        <button type="button" class="mini-btn accent-subtle" id="btnReview">Partie auswerten</button>
+      </div>
+
+      <div class="review-box hidden" id="reviewBox">
+        <div class="review-progress hidden" id="reviewProgress">
+          <div class="rp-bar"><div class="rp-fill" id="reviewFill"></div></div>
+          <span id="reviewProgressText">0 / 0</span>
+          <button type="button" class="link-btn" id="btnReviewCancel">Abbrechen</button>
+        </div>
+        <svg class="eval-graph" id="evalGraph" viewBox="0 0 300 70" preserveAspectRatio="none"></svg>
+        <div class="review-stats" id="reviewStats"></div>
+      </div>
+
+      <div class="moves-list" id="movesList"></div>
+    </section>
+
+    <!-- Transcript Viewer -->
+    <div class="transcript-modal hidden" id="transcriptModal" role="dialog" aria-label="Spiel-Transkript">
+      <div class="transcript-sheet">
+        <div class="transcript-header">
+          <div>
+            <h2 class="transcript-title" id="trTitle">Spiel-Transkript</h2>
+            <div class="transcript-meta" id="trMeta">—</div>
+          </div>
+          <button type="button" class="ghost-btn" id="btnCloseTranscript" title="Schließen">✕</button>
+        </div>
+        <div class="transcript-details" id="trDetails"></div>
+        <div class="transcript-moves" id="trMoves"></div>
+        <div class="transcript-footer">
+          <button type="button" class="mini-btn" id="btnCopyPgn">PGN kopieren</button>
+          <button type="button" class="mini-btn" id="btnExportJson">JSON Export</button>
+          <button type="button" class="mini-btn accent-subtle" id="btnLoadTranscriptBoard">Auf Brett laden</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast hidden" id="toast"></div>
+  </div>
+
+  <script src="../shared/chess.js"></script>
+  <script src="../engine/uci-controller.js"></script>
+  <script src="pieces.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

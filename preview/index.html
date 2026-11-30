@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chess Assistant · Live UI &amp; Stockfish 19 Test-Vorschau</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #F4F2EC;
+      color: #262522;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .topbar {
+      height: 52px;
+      background: #FAF9F5;
+      border-bottom: 1px solid #E6E3DA;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: Georgia, "Iowan Old Style", serif;
+      font-size: 15px;
+    }
+    .badge {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: rgba(201, 100, 66, 0.11);
+      color: #C96442;
+      border: 1px solid rgba(201, 100, 66, 0.28);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .site-switcher {
+      display: flex;
+      gap: 4px;
+      background: #EFECE4;
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid #E2DED3;
+    }
+    .site-btn {
+      background: transparent;
+      border: none;
+      color: #6B6760;
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .site-btn:hover { color: #262522; }
+    .site-btn.active {
+      background: #FFFFFF;
+      color: #262522;
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(38, 37, 34, 0.06);
+    }
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 410px;
+      min-height: 0;
+    }
+    /* Simulated Browser Page */
+    .browser-pane {
+      display: flex;
+      flex-direction: column;
+      background: #F4F2EC;
+      border-right: 1px solid #E6E3DA;
+      min-width: 0;
+      overflow: auto;
+    }
+    .address-bar {
+      background: #FAF9F5;
+      padding: 8px 14px;
+      border-bottom: 1px solid #E6E3DA;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: #868279;
+    }
+    .url-pill {
+      flex: 1;
+      background: #F1EFE8;
+      border: 1px solid #E4E0D6;
+      border-radius: 999px;
+      padding: 4px 12px;
+      color: #5C5953;
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 11.5px;
+    }
+    .page-content {
+      flex: 1;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+    .demo-header {
+      text-align: center;
+      max-width: 520px;
+    }
+    .demo-header h2 {
+      font-family: Georgia, "Iowan Old Style", serif;
+      font-size: 20px;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: #262522;
+    }
+    .demo-header p { font-size: 12.5px; color: #6B6760; }
+
+    .preset-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+    }
+    .preset-btn {
+      background: #FFFFFF;
+      border: 1px solid #E2DED3;
+      color: #42403C;
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .preset-btn:hover { background: #FAF9F5; border-color: #C96442; color: #262522; }
+
+    /* Simulated Chess.com & Lichess Board Container */
+    .sim-board-wrap {
+      position: relative;
+      width: min(460px, 65vh);
+      height: min(460px, 65vh);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(38, 37, 34, 0.12);
+      border: 1px solid #D5D0C3;
+    }
+    .sim-bg-grid {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+    }
+    .sim-sq { position: relative; cursor: pointer; }
+    .sim-sq.light { background: #ebecd0; }
+    .sim-sq.dark { background: #739552; }
+    .sim-site-lichess .sim-sq.light { background: #f0d9b5; }
+    .sim-site-lichess .sim-sq.dark { background: #b58863; }
+    .sim-sq.sel { box-shadow: inset 0 0 0 4px rgba(201, 100, 66, 0.85); }
+
+    wc-chess-board, cg-board {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    wc-chess-board .piece, cg-board piece {
+      position: absolute;
+      width: 12.5%;
+      height: 12.5%;
+      left: 0;
+      top: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    wc-chess-board .piece svg, cg-board piece svg {
+      width: 90%;
+      height: 90%;
+    }
+    wc-chess-board .highlight, cg-board square.last-move {
+      position: absolute;
+      width: 12.5%;
+      height: 12.5%;
+      left: 0;
+      top: 0;
+      background: rgba(255, 255, 51, 0.42);
+      pointer-events: none;
+    }
+
+    .sim-overlay-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .unknown-site-box {
+      max-width: 460px;
+      background: #FFFFFF;
+      border: 1px dashed #D5D0C3;
+      border-radius: 14px;
+      padding: 28px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .unknown-site-box h3 { font-family: Georgia, serif; font-size: 17px; color: #262522; }
+    .unknown-site-box p { font-size: 13px; color: #5C5953; line-height: 1.55; }
+
+    /* Chrome Side Panel Container */
+    .sidepanel-pane {
+      display: flex;
+      flex-direction: column;
+      background: #FAF9F5;
+      min-height: 0;
+    }
+    .sidepanel-chrome-bar {
+      height: 36px;
+      background: #F4F2EC;
+      border-bottom: 1px solid #E6E3DA;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: #6B6760;
+      flex-shrink: 0;
+    }
+    .sidepanel-frame {
+      flex: 1;
+      width: 100%;
+      border: none;
+      background: #FAF9F5;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-left">
+      <strong>Chess Assistant · Live Test-Vorschau</strong>
+      <span class="badge">Echtes Stockfish 19 WASM</span>
+    </div>
+    <div class="site-switcher">
+      <button class="site-btn active" data-site="chesscom">Simuliertes Chess.com</button>
+      <button class="site-btn" data-site="lichess">Simuliertes Lichess.org</button>
+      <button class="site-btn" data-site="unknown">Unbekannte Seite (Manuell)</button>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <!-- Left: Simulated Chess Website -->
+    <div class="browser-pane">
+      <div class="address-bar">
+        <span>🔒</span>
+        <div class="url-pill" id="urlPill">https://www.chess.com/analysis</div>
+      </div>
+
+      <div class="page-content" id="pageContent">
+        <div class="demo-header">
+          <h2 id="simTitle">Chess.com Live-Parser Demo</h2>
+          <p id="simSubtitle">Klicke Figuren auf diesem simulierten Chess.com-Brett, um Züge zu spielen — die Extension rechts erkennt jede Stellung automatisch via DOM-Parser &amp; zeichnet den Stockfish-Pfeil ein.</p>
+        </div>
+
+        <div class="preset-bar" id="presetBar">
+          <button class="preset-btn" data-fen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1">Startstellung</button>
+          <button class="preset-btn" data-fen="r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4">Schäfermatt (Matt in 1)</button>
+          <button class="preset-btn" data-fen="r2q1rk1/ppp2ppp/2npbn2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 2 7">Italienisch Mittelspiel</button>
+          <button class="preset-btn" data-fen="5rk1/pp3ppp/8/8/2B5/8/PP3PPP/3QR1K1 w - - 0 1">Taktik-Test</button>
+          <button class="preset-btn" id="btnSimFlip">Perspektive drehen</button>
+        </div>
+
+        <div id="simMount"></div>
+      </div>
+    </div>
+
+    <!-- Right: Real Extension Side Panel -->
+    <div class="sidepanel-pane">
+      <div class="sidepanel-chrome-bar">
+        <span>Chrome Side Panel · Chess Assistant</span>
+        <span style="color:#4B7A5A;font-weight:600">Live Extension UI</span>
+      </div>
+      <iframe class="sidepanel-frame" id="panelFrame" src="/extension/sidepanel/sidepanel.html"></iframe>
+    </div>
+  </div>
+
+  <script src="/extension/shared/chess.js"></script>
+  <script src="/extension/content/parsers.js"></script>
+  <script src="/extension/sidepanel/pieces.js"></script>
+  <script>
+    (function () {
+      const ChessCore = window.ChessCore;
+      const BoardParsers = window.BoardParsers;
+      const PIECE_SVGS = window.CHESS_PIECE_SVGS;
+
+      const panelFrame = document.getElementById('panelFrame');
+      const simMount = document.getElementById('simMount');
+      const urlPill = document.getElementById('urlPill');
+      const simTitle = document.getElementById('simTitle');
+      const simSubtitle = document.getElementById('simSubtitle');
+      const presetBar = document.getElementById('presetBar');
+
+      let activeSite = 'chesscom'; // 'chesscom' | 'lichess' | 'unknown'
+      let simState = ChessCore.parseFen(ChessCore.START_FEN);
+      let simOrientation = 'white';
+      let simSelected = null;
+      let simLastMove = [];
+      let overlayMoves = [];
+
+      // Track state with same logic as content.js
+      let trackedState = null;
+      let lastBoardFen = null;
+
+      function pieceToCode(ch) {
+        return (ChessCore.isWhitePiece(ch) ? 'w' : 'b') + ch.toLowerCase();
+      }
+      function pieceToRole(ch) {
+        return { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }[ch.toLowerCase()];
+      }
+
+      function renderSimulatedSite() {
+        simMount.innerHTML = '';
+
+        if (activeSite === 'unknown') {
+          urlPill.textContent = 'https://meine-kleine-schachseite.example/partie';
+          simTitle.textContent = 'Unbekannte Website (kein eingebauter Parser)';
+          simSubtitle.textContent = 'Hier existiert kein bekanntes Schach-DOM. Die Extension schaltet automatisch in den manuellen Modus.';
+          presetBar.style.display = 'none';
+          simMount.innerHTML = `
+            <div class="unknown-site-box">
+              <h3>Kein unterstütztes Schachbrett auf dieser Seite</h3>
+              <p>Genau für solche Seiten gibt es rechts im Side Panel den <strong>Manuell ziehen</strong>-Modus und den <strong>Aufbauen</strong>-Editor.</p>
+              <p>Ziehe einfach die Züge direkt auf dem Brett im Side Panel nach (per Klick oder Drag &amp; Drop) — Stockfish 19 schlägt dir nach jedem Zug automatisch den besten Zug vor!</p>
+            </div>
+          `;
+          pushParsedStateToPanel(true);
+          return;
+        }
+
+        presetBar.style.display = 'flex';
+        const isLichess = activeSite === 'lichess';
+        urlPill.textContent = isLichess ? 'https://lichess.org/analysis' : 'https://www.chess.com/analysis';
+        simTitle.textContent = isLichess ? 'Lichess.org Live-Parser Demo (Chessground)' : 'Chess.com Live-Parser Demo (wc-chess-board)';
+        simSubtitle.textContent = 'Klicke eine Figur und dann ein Zielfeld auf diesem Brett — der echte DOM-Parser erkennt die Stellung automatisch!';
+
+        const wrap = document.createElement('div');
+        wrap.className = 'sim-board-wrap ' + (isLichess ? 'sim-site-lichess cg-wrap orientation-' + simOrientation : '');
+
+        // Interactive background squares for clicking moves on simulated website
+        const bgGrid = document.createElement('div');
+        bgGrid.className = 'sim-bg-grid';
+        for (let vr = 0; vr < 8; vr++) {
+          for (let vc = 0; vc < 8; vc++) {
+            const r = simOrientation === 'white' ? vr : 7 - vr;
+            const c = simOrientation === 'white' ? vc : 7 - vc;
+            const sq = ChessCore.rowColToSq(r, c);
+            const cell = document.createElement('div');
+            cell.className = 'sim-sq ' + ((r + c) % 2 === 0 ? 'light' : 'dark') + (simSelected === sq ? ' sel' : '');
+            cell.addEventListener('click', () => onSimSquareClick(sq));
+            bgGrid.appendChild(cell);
+          }
+        }
+        wrap.appendChild(bgGrid);
+
+        // Build REAL Chess.com or Lichess DOM structure so BoardParsers.detectBoard parses it!
+        if (!isLichess) {
+          const board = document.createElement('wc-chess-board');
+          board.className = 'board' + (simOrientation === 'black' ? ' flipped' : '');
+
+          for (const lmSq of simLastMove) {
+            const rc = ChessCore.sqToRowCol(lmSq);
+            if (!rc) continue;
+            const hl = document.createElement('div');
+            hl.className = `highlight square-${rc[1] + 1}${8 - rc[0]}`;
+            const vr = simOrientation === 'white' ? rc[0] : 7 - rc[0];
+            const vc = simOrientation === 'white' ? rc[1] : 7 - rc[1];
+            hl.style.transform = `translate(${vc * 100}%, ${vr * 100}%)`;
+            board.appendChild(hl);
+          }
+
+          for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+              const p = simState.grid[r][c];
+              if (!p) continue;
+              const el = document.createElement('div');
+              el.className = `piece ${pieceToCode(p)} square-${c + 1}${8 - r}`;
+              const vr = simOrientation === 'white' ? r : 7 - r;
+              const vc = simOrientation === 'white' ? c : 7 - c;
+              el.style.transform = `translate(${vc * 100}%, ${vr * 100}%)`;
+              el.innerHTML = PIECE_SVGS[p];
+              board.appendChild(el);
+            }
+          }
+          wrap.appendChild(board);
+        } else {
+          const cgBoard = document.createElement('cg-board');
+          for (const lmSq of simLastMove) {
+            const rc = ChessCore.sqToRowCol(lmSq);
+            if (!rc) continue;
+            const sqEl = document.createElement('square');
+            sqEl.className = 'last-move';
+            const vr = simOrientation === 'white' ? rc[0] : 7 - rc[0];
+            const vc = simOrientation === 'white' ? rc[1] : 7 - rc[1];
+            sqEl.style.transform = `translate(${vc * 100}%, ${vr * 100}%)`;
+            cgBoard.appendChild(sqEl);
+          }
+
+          for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+              const p = simState.grid[r][c];
+              if (!p) continue;
+              const el = document.createElement('piece');
+              el.className = `${ChessCore.isWhitePiece(p) ? 'white' : 'black'} ${pieceToRole(p)}`;
+              const vr = simOrientation === 'white' ? r : 7 - r;
+              const vc = simOrientation === 'white' ? c : 7 - c;
+              el.style.transform = `translate(${vc * 100}%, ${vr * 100}%)`;
+              el.innerHTML = PIECE_SVGS[p];
+              cgBoard.appendChild(el);
+            }
+          }
+          wrap.appendChild(cgBoard);
+        }
+
+        // Overlay SVG for arrows sent back by the extension
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.id = 'simOverlaySvg';
+        svg.setAttribute('class', 'sim-overlay-svg');
+        svg.setAttribute('viewBox', '0 0 800 800');
+        wrap.appendChild(svg);
+
+        simMount.appendChild(wrap);
+        drawSimOverlay();
+        pushParsedStateToPanel(true);
+      }
+
+      function onSimSquareClick(sq) {
+        const rc = ChessCore.sqToRowCol(sq);
+        const piece = rc ? simState.grid[rc[0]][rc[1]] : null;
+        if (simSelected) {
+          const legal = ChessCore.generateLegalMoves(simState, simSelected);
+          const mv = legal.find((m) => m.to === sq && (!m.promotion || m.promotion === 'q'));
+          if (mv) {
+            simState = ChessCore.applyMoveRaw(simState, mv);
+            simLastMove = [mv.from, mv.to];
+            simSelected = null;
+            overlayMoves = [];
+            renderSimulatedSite();
+            return;
+          }
+        }
+        if (piece && ChessCore.pieceColor(piece) === simState.turn) {
+          simSelected = sq;
+          renderSimulatedSite();
+        } else {
+          simSelected = null;
+          renderSimulatedSite();
+        }
+      }
+
+      function pushParsedStateToPanel(force = false) {
+        if (!panelFrame.contentWindow) return;
+        const fakeHost = activeSite === 'chesscom' ? 'www.chess.com' : activeSite === 'lichess' ? 'lichess.org' : 'meine-kleine-schachseite.example';
+        const detected = activeSite === 'unknown' ? null : BoardParsers.detectBoard(document, fakeHost);
+
+        if (!detected) {
+          trackedState = null;
+          lastBoardFen = null;
+          panelFrame.contentWindow.postMessage({
+            type: 'BOARD_STATE',
+            detected: false,
+            hostname: fakeHost,
+          }, '*');
+          return;
+        }
+
+        const newBoardFen = ChessCore.gridToBoardFen(detected.grid);
+        let lastMove = null;
+        if (trackedState && lastBoardFen !== newBoardFen) {
+          const tr = ChessCore.inferTransition(trackedState, detected.grid);
+          if (tr && !tr.unchanged) {
+            trackedState = tr.nextState;
+            lastMove = tr.matchedMove ? { from: tr.matchedMove.from, to: tr.matchedMove.to, uci: tr.matchedMove.uci } : null;
+          } else {
+            trackedState = ChessCore.parseFen(ChessCore.buildFen(simState));
+          }
+        } else if (!trackedState) {
+          trackedState = ChessCore.parseFen(ChessCore.buildFen(simState));
+        }
+        lastBoardFen = newBoardFen;
+
+        panelFrame.contentWindow.postMessage({
+          type: 'BOARD_STATE',
+          detected: true,
+          site: detected.site,
+          parserId: detected.parserId,
+          hostname: fakeHost,
+          fen: ChessCore.buildFen(trackedState),
+          orientation: detected.orientation,
+          lastMove,
+          lastMoveSquares: detected.lastMoveSquares,
+        }, '*');
+      }
+
+      function drawSimOverlay() {
+        const svg = document.getElementById('simOverlaySvg');
+        if (!svg) return;
+        while (svg.firstChild) svg.removeChild(svg.firstChild);
+        const styles = [
+          { color: '#C96442', opacity: 0.88, width: 16 },
+          { color: '#5B7387', opacity: 0.56, width: 12 },
+          { color: '#B5883E', opacity: 0.44, width: 10 },
+        ];
+        const ordered = overlayMoves.slice(0, 3).reverse();
+        for (const item of ordered) {
+          if (!item.uci || item.uci.length < 4) continue;
+          const r1 = ChessCore.sqToRowCol(item.uci.slice(0, 2));
+          const r2 = ChessCore.sqToRowCol(item.uci.slice(2, 4));
+          if (!r1 || !r2) continue;
+          const x1 = (simOrientation === 'white' ? r1[1] : 7 - r1[1]) * 100 + 50;
+          const y1 = (simOrientation === 'white' ? r1[0] : 7 - r1[0]) * 100 + 50;
+          const x2 = (simOrientation === 'white' ? r2[1] : 7 - r2[1]) * 100 + 50;
+          const y2 = (simOrientation === 'white' ? r2[0] : 7 - r2[0]) * 100 + 50;
+          const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+          if (len < 1) continue;
+          const ux = dx / len, uy = dy / len, px = -uy, py = ux;
+          const st = styles[(item.rank || 1) - 1] || styles[0];
+          const sx = x1 + ux * 16, sy = y1 + uy * 16;
+          const bx = x2 - ux * 34, by = y2 - uy * 34;
+          const hw = st.width * 1.9, hs = st.width / 2;
+          const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+          poly.setAttribute('points', [
+            `${sx + px * hs},${sy + py * hs}`,
+            `${bx + px * hs},${by + py * hs}`,
+            `${bx + px * hw},${by + py * hw}`,
+            `${x2},${y2}`,
+            `${bx - px * hw},${by - py * hw}`,
+            `${bx - px * hs},${by - py * hs}`,
+            `${sx - px * hs},${sy - py * hs}`,
+          ].join(' '));
+          poly.setAttribute('fill', st.color);
+          poly.setAttribute('fill-opacity', String(st.opacity));
+          poly.setAttribute('stroke', '#0f172a');
+          poly.setAttribute('stroke-width', '2.5');
+          svg.appendChild(poly);
+        }
+      }
+
+      // Listen for commands from the Side Panel iframe
+      window.addEventListener('message', (ev) => {
+        if (!ev.data || ev.data.source !== 'chess-assistant-panel') return;
+        const p = ev.data.payload || {};
+        if (p.type === 'REQUEST_SCAN') {
+          pushParsedStateToPanel(true);
+        } else if (p.type === 'UPDATE_OVERLAY') {
+          overlayMoves = p.enabled !== false ? (p.moves || []) : [];
+          drawSimOverlay();
+        } else if (p.type === 'CLEAR_OVERLAY') {
+          overlayMoves = [];
+          drawSimOverlay();
+        } else if (p.type === 'SET_TURN_OVERRIDE' && trackedState) {
+          trackedState.turn = p.turn;
+          simState.turn = p.turn;
+        }
+      });
+
+      document.querySelectorAll('.site-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.site-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          activeSite = btn.dataset.site;
+          trackedState = null;
+          lastBoardFen = null;
+          overlayMoves = [];
+          renderSimulatedSite();
+        });
+      });
+
+      document.querySelectorAll('.preset-btn[data-fen]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          simState = ChessCore.parseFen(btn.dataset.fen);
+          simLastMove = [];
+          simSelected = null;
+          trackedState = null;
+          lastBoardFen = null;
+          overlayMoves = [];
+          renderSimulatedSite();
+        });
+      });
+
+      document.getElementById('btnSimFlip').addEventListener('click', () => {
+        simOrientation = simOrientation === 'white' ? 'black' : 'white';
+        renderSimulatedSite();
+      });
+
+      panelFrame.addEventListener('load', () => {
+        renderSimulatedSite();
+      });
+    })();
+  </script>
+</body>
+</html>
