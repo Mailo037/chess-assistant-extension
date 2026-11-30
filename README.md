@@ -12,10 +12,19 @@ Ruhige Chrome-Extension (Manifest V3 Side Panel) im Claude-Stil mit lokalem **St
 
 ## Installation in Chrome / Brave / Edge
 
-1. `chess-assistant-extension.zip` entpacken (oder direkt den Ordner `extension/` verwenden).
+1. Neueste `chess-assistant-extension.zip` unter **[Releases](https://github.com/Mailo037/chess-assistant-extension/releases/latest)** herunterladen und entpacken (oder direkt den Ordner `extension/` aus dem Repo verwenden).
 2. `chrome://extensions` öffnen und oben rechts **Entwicklermodus** aktivieren.
-3. Auf **„Entpackte Erweiterung laden“** klicken und den Ordner `extension/` (mit `manifest.json`) auswählen.
+3. Auf **„Entpackte Erweiterung laden“** klicken und den entpackten Ordner (mit `manifest.json`) auswählen.
 4. Extension-Icon anklicken, um das Side Panel zu öffnen.
+
+## Automatische Releases (GitHub Actions)
+
+Jeder neue Versionstag (`v*`) oder ein manueller Start unter **Actions → Build & Release Extension ZIP** prüft automatisch `manifest.json`, führt alle Unit-Tests inkl. Stockfish 19 WASM aus, baut die `.zip` + `SHA256SUMS.txt` und veröffentlicht das Release:
+
+```bash
+git tag v2.0.1
+git push origin v2.0.1
+```
 
 ## Entwicklung & Tests
 
